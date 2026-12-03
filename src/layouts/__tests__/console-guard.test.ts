@@ -52,6 +52,7 @@ function renderLayout(mode?: string) {
     },
     '@/atoms/user': { userAtom },
     '@/atoms/route-cache': { routeCacheAtom: {} },
+    '@/components/assistant': { default: mark('assistant') },
     '@/components/core-ui-provider-props': {
       getCoreUIProviderProps: () => ({ hooks: {} })
     },
@@ -163,6 +164,7 @@ for (const mode of ['normal', undefined]) {
     const result = renderLayout(mode);
     assert.ok(result.mounted.includes('organization-switcher'));
     assert.ok(result.mounted.includes('route'));
+    assert.ok(result.mounted.includes('assistant'));
   });
 }
 test('the blocked console retains the host logout action', async () => {

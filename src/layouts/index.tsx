@@ -1,5 +1,6 @@
 import { routeCacheAtom, setRouteCache } from '@/atoms/route-cache';
 import { userAtom } from '@/atoms/user';
+import Assistant from '@/components/assistant';
 import { getCoreUIProviderProps } from '@/components/core-ui-provider-props';
 import DarkMask from '@/components/dark-mask';
 import '@/components/iconfont/iconfont.js';
@@ -461,6 +462,10 @@ export default (props: any) => {
               </div>
               {NoResourceModal}
               {contextHolder}
+              {username &&
+                location.pathname !== loginPath &&
+                !currentUser.require_password_change &&
+                !userInfo?.require_password_change && <Assistant />}
             </ProLayout>
           </Guard>
         </CoreUIProvider>
