@@ -168,6 +168,10 @@ test('shows the assistant model, submits Chinese text with page context, and ren
   assert.equal(document.querySelector('script'), null);
   assert.match(document.body.textContent!, /GPU 资源 · 1 张可用 GPU/);
   assert.doesNotMatch(document.body.textContent!, /未知操作/);
+  assert.match(
+    document.body.textContent!,
+    /models\.form\.backendvLLMmodels\.form\.backend_parameters/
+  );
   assert.equal(callsTo('/models').length, 0);
 });
 
@@ -193,11 +197,16 @@ test('keeps a failed chat prompt available for retry and shows the error', async
 
 test('creates one deployment after confirmation and links to its real detail route', async (t) => {
   await mount(t);
+  const versionedPayload = { ...payload, backend_version: '0.33.0' };
+  chatResponse = Promise.resolve({
+    ...reply,
+    actions: [{ ...reply.actions[0], payload: versionedPayload }]
+  });
   await submitQuestion();
   assert.equal(callsTo('/models').length, 0);
   assert.match(
     document.body.textContent!,
-    /Qwen\/Qwen3-0\.6B.*#3.*vLLM.*--max-model-len=2048/
+    /Qwen\/Qwen3-0\.6B.*#3.*models\.form\.backendvLLM 0\.33\.0.*--max-model-len=2048/
   );
   const pendingCreate = Promise.withResolvers<{ id: number }>();
   createResponse = pendingCreate.promise;
@@ -207,7 +216,7 @@ test('creates one deployment after confirmation and links to its real detail rou
     confirm.click();
   });
   assert.deepEqual(callsTo('/models'), [
-    { method: 'POST', data: payload, skipErrorHandler: true }
+    { method: 'POST', data: versionedPayload, skipErrorHandler: true }
   ]);
   await act(async () => pendingCreate.resolve({ id: 42 }));
   assert.equal(

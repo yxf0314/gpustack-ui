@@ -66,7 +66,9 @@ export default function DeployModelCard({
             {payload.cluster_id == null ? '-' : `#${payload.cluster_id}`}
           </Descriptions.Item>
           <Descriptions.Item label={t('models.form.backend')}>
-            {payload.backend || '-'}
+            {[payload.backend, payload.backend_version]
+              .filter(Boolean)
+              .join(' ') || '-'}
           </Descriptions.Item>
           {payload.backend_parameters &&
             payload.backend_parameters.length > 0 && (

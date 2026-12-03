@@ -13,6 +13,7 @@ type ModelCreate = {
   name: string;
   cluster_id?: number | null;
   backend?: string | null;
+  backend_version?: string | null;
   backend_parameters?: string[] | null;
   replicas?: number;
   huggingface_repo_id?: string | null;
