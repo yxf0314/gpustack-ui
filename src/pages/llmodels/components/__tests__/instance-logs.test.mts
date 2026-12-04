@@ -42,6 +42,11 @@ const request = async (url: string, options: any) => {
 mock.module('@umijs/max', {
   namedExports: {
     request,
+    useLocation: () => ({
+      pathname: '/models/deployments/detail',
+      search: '?id=7',
+      key: 'fixture'
+    }),
     useIntl: () => ({
       formatMessage: ({ id }: any, values: any = {}) =>
         `${id}${Object.values(values).length ? ` ${Object.values(values).join(' ')}` : ''}`
@@ -244,7 +249,9 @@ test('a single container opens combined logs without exposing source categories'
   const close = mock.fn();
   await mount(modal({ onCancel: close }));
   const header = container.querySelector('[data-modal-title]')!;
-  assert.equal(header.querySelectorAll('button').length, 1);
+  const [attachLog, closeLog] = header.querySelectorAll('button');
+  assert.equal(attachLog.textContent, 'assistant.attachLog');
+  assert.ok(closeLog);
   assert.equal(header.querySelector('input[type="checkbox"]'), null);
   assert.equal(header.querySelector('select'), null);
   assert.deepEqual(viewer.params, {
@@ -257,7 +264,9 @@ test('a single container opens combined logs without exposing source categories'
   assert.equal(calls.filter(([url]) => url.endsWith('/logs')).length, 0);
   assert.equal(container.querySelector('[role="alert"]'), null);
   await act(async () => {
-    header.querySelector('button')!.click();
+    attachLog.click();
+    assert.equal(close.mock.callCount(), 0);
+    closeLog.click();
   });
   assert.equal(close.mock.callCount(), 1);
 });

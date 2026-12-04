@@ -1,3 +1,7 @@
+import {
+  useAttachAssistantExcerpt,
+  usePublishAssistantContext
+} from '@/components/assistant/page-context';
 import { CloseOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { BaseSelect, LogsViewer, useChunkRequest } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
@@ -15,6 +19,7 @@ type ViewModalProps = {
   open: boolean;
   url: string;
   id?: number;
+  name?: string;
   modelId?: number | string;
   tail?: number;
   status?: string;
@@ -41,6 +46,40 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
     useQueryModelInstanceRestartCount();
   const requestRef = React.useRef<any>(null);
   const contentRef = React.useRef<any>(null);
+  const attachExcerpt = useAttachAssistantExcerpt();
+  const instanceContext = props.id
+    ? {
+        resource: 'instance' as const,
+        resource_id: props.id,
+        name: props.name?.slice(0, 160),
+        model_id: Number(props.modelId) || undefined,
+        tab: 'logs',
+        selected: selectedContainer?.slice(0, 160)
+      }
+    : undefined;
+  usePublishAssistantContext(open ? instanceContext : undefined);
+  const attachSelection = () => {
+    const selection = window.getSelection();
+    if (
+      !instanceContext ||
+      !selection ||
+      !contentRef.current?.contains(selection.anchorNode) ||
+      !contentRef.current?.contains(selection.focusNode)
+    )
+      return;
+    const excerpt = selection.toString().trim().slice(0, 2000);
+    if (excerpt) {
+      attachExcerpt({
+        ...instanceContext,
+        excerpt,
+        captured_at: new Date().toISOString(),
+        restart:
+          params.source?.slice(0, 160) ??
+          (params.previous ? 'previous' : 'current')
+      });
+      handleCancel();
+    }
+  };
 
   const currentWorkerCountList = useMemo(() => {
     return (
@@ -259,6 +298,13 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
               ></BaseSelect>
             )}
           </div>
+          <Button
+            size="small"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={attachSelection}
+          >
+            {intl.formatMessage({ id: 'assistant.attachLog' })}
+          </Button>
           <Button
             type="text"
             color="default"

@@ -8,6 +8,7 @@ import { DeploymentsContext } from './config/deploments-context';
 import ModelView from './deployments';
 import useFormInitialValues from './hooks/use-form-initial-values';
 import InstanceView from './instance-view';
+import { subscribeModelChanges } from './model-changes';
 
 const TabsValueMap = {
   ModelView: 'modelView',
@@ -105,6 +106,17 @@ const LLModels: React.FC = () => {
     };
   }, [activeKey]);
 
+  useEffect(
+    () =>
+      subscribeModelChanges(() => {
+        if (document.visibilityState !== 'visible') return;
+        const view =
+          activeKey === TabsValueMap.ModelView ? modelViewRef : instanceViewRef;
+        view.current?.resumeRequestsOnPageActive();
+      }),
+    [activeKey]
+  );
+
   usePageContentStyle({ padding: 0 });
 
   return (
@@ -128,7 +140,12 @@ const LLModels: React.FC = () => {
             {
               key: TabsValueMap.InstanceView,
               label: intl.formatMessage({ id: 'models.table.instanceView' }),
-              children: <InstanceView ref={instanceViewRef}></InstanceView>
+              children: (
+                <InstanceView
+                  ref={instanceViewRef}
+                  active={activeKey === TabsValueMap.InstanceView}
+                />
+              )
             }
           ]}
           activeKey={activeKey}

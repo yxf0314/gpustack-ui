@@ -87,6 +87,9 @@ mock.module('@gpustack/core-ui', {
 
 const moduleMock = (path: string, exports: any) =>
   mock.module(new URL(path, import.meta.url).href, exports);
+moduleMock('../../../components/assistant/page-context.ts', {
+  namedExports: { usePublishAssistantContext: empty }
+});
 moduleMock('../../../atoms/models.ts', {
   namedExports: { modelsExpandKeysAtom: {}, modelsSessionAtom: {} }
 });

@@ -154,7 +154,11 @@ export async function restartModel(id: number) {
 
 export async function queryModelDetail(
   id: number,
-  options?: { signal?: AbortSignal; skipErrorHandler?: boolean }
+  options?: {
+    signal?: AbortSignal;
+    skipErrorHandler?: boolean;
+    timeout?: number;
+  }
 ) {
   return request(`${MODELS_API}/${id}`, {
     method: 'GET',
@@ -211,7 +215,10 @@ export async function queryModelInstancesList(
     {
       method: 'GET',
       params,
-      cancelToken: options?.token
+      cancelToken: options?.token,
+      signal: options?.signal,
+      timeout: options?.timeout,
+      skipErrorHandler: options?.skipErrorHandler
     }
   );
 }

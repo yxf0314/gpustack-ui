@@ -1,9 +1,11 @@
+import { RobotOutlined } from '@ant-design/icons';
 import { IconFont } from '@gpustack/core-ui';
 import { useIntl, useModel } from '@umijs/max';
 import { createStyles } from 'antd-style';
 import React from 'react';
 import PageBox from '../_components/page-box';
 import Appearance from './components/appearance';
+import AssistantSettings from './components/assistant-settings';
 import Security from './components/security';
 import SettingsSection from './components/settings-section';
 
@@ -33,6 +35,13 @@ const Profile: React.FC = () => {
           })}
         >
           <Appearance />
+        </SettingsSection>
+
+        <SettingsSection
+          icon={<RobotOutlined />}
+          title={intl.formatMessage({ id: 'assistant.title' })}
+        >
+          <AssistantSettings />
         </SettingsSection>
 
         {/* No description: "Manage the password used to sign in to your

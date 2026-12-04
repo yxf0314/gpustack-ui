@@ -47,6 +47,10 @@ mock.module('@umijs/max', {
   namedExports: {
     useAccess: () => ({ canSeeAdmin }),
     useIntl: () => ({ formatMessage: ({ id }: any) => id }),
+    useLocation: () => ({
+      pathname: '/models/deployments/detail',
+      search: `?id=${selectedId}`
+    }),
     useSearchParams: () => {
       const [, setRevision] = useState(0);
       return [
