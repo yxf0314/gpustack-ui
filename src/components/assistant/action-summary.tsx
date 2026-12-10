@@ -8,7 +8,7 @@ import {
 import { RoleValueMap } from '@/pages/llmodels/config';
 import type { RoleSpec } from '@/pages/llmodels/config/types';
 import { modelTenantKey } from '@/pages/llmodels/model-changes';
-import { CollapsePanel, StatusDot } from '@gpustack/core-ui';
+import { CollapsePanel, OverlayScroller, StatusDot } from '@gpustack/core-ui';
 import { request, useIntl } from '@umijs/max';
 import { Alert, Card, Col, Flex, Row, Typography } from 'antd';
 import {
@@ -206,9 +206,11 @@ export function ActionCode({
   children: ReactNode;
 }) {
   return (
-    <pre className={styles.code} aria-label={label} tabIndex={0}>
-      <code>{children}</code>
-    </pre>
+    <OverlayScroller maxHeight="14rem" style={{ padding: 0 }}>
+      <pre className={styles.code} aria-label={label} tabIndex={0}>
+        <code>{children}</code>
+      </pre>
+    </OverlayScroller>
   );
 }
 

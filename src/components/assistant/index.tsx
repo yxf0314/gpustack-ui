@@ -9,7 +9,12 @@ import {
   SettingOutlined,
   StopOutlined
 } from '@ant-design/icons';
-import { CopyButton, GSDrawer } from '@gpustack/core-ui';
+import {
+  CopyButton,
+  GSDrawer,
+  OverlayScroller,
+  useOverlayScroller
+} from '@gpustack/core-ui';
 import { useAccess, useIntl, useLocation, useNavigate } from '@umijs/max';
 import {
   Alert,
@@ -275,6 +280,9 @@ function AssistantDrawer({
   const followTail = useRef(true);
   const [unseen, setUnseen] = useState(false);
   const chatBodyRef = useRef<HTMLDivElement>(null);
+  const { initialize: initializeChatScroller } = useOverlayScroller({
+    defer: false
+  });
   const inputRef = useRef<ComponentRef<typeof Input.TextArea>>(null);
   const menuRef = useRef<ComposerMenu>(null);
 
@@ -368,6 +376,14 @@ function AssistantDrawer({
     if (open && openRequest) inputRef.current?.focus({ preventScroll: true });
   }, [open, openRequest]);
   useEffect(() => setLogTarget(undefined), [routeKey]);
+
+  useLayoutEffect(() => {
+    const viewport = chatBodyRef.current;
+    if (visibleOpen && viewport) {
+      // Keep the conversation's existing scroll node as the viewport.
+      initializeChatScroller({ target: viewport, elements: { viewport } });
+    }
+  }, [visibleOpen, initializeChatScroller]);
 
   const scrollToBottom = () => {
     const body = chatBodyRef.current;
@@ -1188,16 +1204,16 @@ function AssistantDrawer({
                       }
                     >
                       {reference.kind === 'file' && (
-                        <Typography.Text
-                          style={{
-                            whiteSpace: 'pre-wrap',
-                            overflowWrap: 'anywhere',
-                            maxHeight: 180,
-                            overflowY: 'auto'
-                          }}
-                        >
-                          {reference.text}
-                        </Typography.Text>
+                        <OverlayScroller maxHeight={180} style={{ padding: 0 }}>
+                          <Typography.Text
+                            style={{
+                              whiteSpace: 'pre-wrap',
+                              overflowWrap: 'anywhere'
+                            }}
+                          >
+                            {reference.text}
+                          </Typography.Text>
+                        </OverlayScroller>
                       )}
                     </AttachmentChip>
                   ))}
@@ -1381,6 +1397,7 @@ function AssistantDrawer({
               vertical
               gap="middle"
               ref={chatBodyRef}
+              data-overlayscrollbars-initialize
               onScroll={(event) => {
                 const body = event.currentTarget;
                 followTail.current =
@@ -1422,7 +1439,7 @@ function AssistantDrawer({
                   title={t('settings.loadFailed')}
                   showIcon
                   action={
-                    <Button size="small" onClick={() => void loadModels()}>
+                    <Button size="large" onClick={() => void loadModels()}>
                       {t('composer.retry')}
                     </Button>
                   }
@@ -1730,7 +1747,7 @@ function AssistantDrawer({
                   action={
                     retry && (
                       <Button
-                        size="small"
+                        size="large"
                         disabled={!selection || sending}
                         onClick={() =>
                           void sendTurn(
@@ -1749,7 +1766,7 @@ function AssistantDrawer({
             </Flex>
             {unseen && (
               <Button
-                size="small"
+                size="large"
                 icon={<DownOutlined />}
                 onClick={scrollToBottom}
                 style={{

@@ -277,6 +277,7 @@ type WatchConfig = {
   beforeReconnect: () => Promise<void>;
 };
 const watches: (WatchConfig & { cancel: ReturnType<typeof mock.fn> })[] = [];
+const initializeScroller = mock.fn();
 
 mock.module('@gpustack/core-ui', {
   namedExports: {
@@ -320,8 +321,10 @@ mock.module('@gpustack/core-ui', {
       ),
     CopyButton: noop,
     IconFont: noop,
+    OverlayScroller: container,
     StatusDot: ({ statusValue }: any) => h('span', null, statusValue?.text),
     TextAttribute: container,
+    useOverlayScroller: () => ({ initialize: initializeScroller }),
     useChunkRequest: () => ({
       setChunkRequest: (config: WatchConfig) => {
         const cancel = mock.fn();
@@ -761,6 +764,7 @@ const mount = async (
   }
   context = { path: '/models/deployments/detail', model_id: 7 };
   request.mock.resetCalls();
+  initializeScroller.mock.resetCalls();
   navigate.mock.resetCalls();
   chatRequests.length = 0;
   startStream = undefined;
@@ -2201,6 +2205,8 @@ test('selects a single option and confirms it before sending; a failure keeps th
   await submitQuestion();
   const pending = Promise.withResolvers<AssistantReply>();
   chatResponse = pending.promise;
+  assert.equal(findButton('Continue').dataset.buttonSize, 'large');
+  assert.equal(findButton('Use recommended').dataset.buttonSize, 'large');
   const option = findButton('StandaloneRecommendedOne deployment');
   await act(async () => option.click());
   assert.equal(chatRequests.length, 1);
@@ -2551,6 +2557,9 @@ test('preserves history position and a next draft while new tool activity arrive
   await submitQuestion();
   const timeline =
     document.querySelector<HTMLDivElement>('[data-chat-scroll]')!;
+  assert.deepEqual(initializeScroller.mock.calls[0].arguments, [
+    { target: timeline, elements: { viewport: timeline } }
+  ]);
   Object.defineProperties(timeline, {
     scrollHeight: { value: 1000 },
     clientHeight: { value: 300 }

@@ -181,7 +181,7 @@ export default function QuestionCard({
         <Flex gap="small" wrap>
           <Button
             type="primary"
-            size="small"
+            size="large"
             disabled={submitting || !content}
             onClick={() => submit(content)}
           >
@@ -189,7 +189,7 @@ export default function QuestionCard({
           </Button>
           {!!recommendedContent && (
             <Button
-              size="small"
+              size="large"
               disabled={submitting}
               onClick={() => submit(recommendedContent)}
             >

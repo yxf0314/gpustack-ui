@@ -124,7 +124,7 @@ export default function AttachmentChip({
           .join(' · ')}
         onClose={onRemove}
       >
-        <Button type="text" size="small" onClick={() => setEditing(true)}>
+        <Button type="text" onClick={() => setEditing(true)}>
           {metadata?.name || fallback}
         </Button>
       </Tag>

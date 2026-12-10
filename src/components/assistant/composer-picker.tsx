@@ -1,4 +1,5 @@
 import { CheckOutlined, DownOutlined, SearchOutlined } from '@ant-design/icons';
+import { OverlayScroller } from '@gpustack/core-ui';
 import { Link, useIntl } from '@umijs/max';
 import { Alert, Button, Flex, Input, Popover, Spin, Typography } from 'antd';
 import { useId, useRef, useState } from 'react';
@@ -134,84 +135,87 @@ export default function ComposerPicker({
               placeholder={t('composer.search')}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <Flex
-              vertical
-              gap="small"
-              style={{ maxHeight: 'min(280px, 35vh)', overflowY: 'auto' }}
+            <OverlayScroller
+              maxHeight="min(280px, 35vh)"
+              style={{ padding: 0 }}
             >
-              {list.status === 'loading' && <Spin size="small" />}
-              {list.status === 'error' && (
-                <Flex vertical align="start" gap="small">
-                  <Alert
-                    type="error"
-                    showIcon
-                    title={t('settings.loadFailed')}
-                  />
-                  <Button onClick={onRefresh}>{t('composer.retry')}</Button>
-                </Flex>
-              )}
-              {models &&
-                !deployments?.length &&
-                !providers?.length &&
-                (hasModels ? (
-                  <Typography.Text type="secondary">
-                    {t('composer.noMatches')}
-                  </Typography.Text>
-                ) : (
-                  <Flex vertical gap="small">
-                    <Typography.Text type="secondary">
-                      {t('composer.noModels')}
-                    </Typography.Text>
-                    {canManageModels && (
-                      <Flex gap="small" wrap>
-                        <Link to="/models/deployments" onClick={navigate}>
-                          {intl.formatMessage({
-                            id: 'menu.models.deployment'
-                          })}
-                        </Link>
-                        <Link to="/models/providers" onClick={navigate}>
-                          {intl.formatMessage({
-                            id: 'menu.models.providers'
-                          })}
-                        </Link>
-                      </Flex>
-                    )}
+              <Flex vertical gap="small">
+                {list.status === 'loading' && <Spin size="small" />}
+                {list.status === 'error' && (
+                  <Flex vertical align="start" gap="small">
+                    <Alert
+                      type="error"
+                      showIcon
+                      title={t('settings.loadFailed')}
+                    />
+                    <Button size="large" onClick={onRefresh}>
+                      {t('composer.retry')}
+                    </Button>
                   </Flex>
-                ))}
-              {!!deployments?.length && (
-                <Flex vertical>
-                  <Typography.Text type="secondary">
-                    {t('composer.deployments')}
-                  </Typography.Text>
-                  {deployments.map(renderModel)}
-                </Flex>
-              )}
-              {!!providers?.length && (
-                <Flex vertical gap="small">
-                  <Typography.Text type="secondary">
-                    {t('composer.providers')}
-                  </Typography.Text>
-                  {providers.map((provider) => (
-                    <Flex
-                      vertical
-                      key={provider.id}
-                      style={{ paddingInlineStart: 'var(--ant-padding-xs)' }}
-                    >
+                )}
+                {models &&
+                  !deployments?.length &&
+                  !providers?.length &&
+                  (hasModels ? (
+                    <Typography.Text type="secondary">
+                      {t('composer.noMatches')}
+                    </Typography.Text>
+                  ) : (
+                    <Flex vertical gap="small">
                       <Typography.Text type="secondary">
-                        {provider.name}
+                        {t('composer.noModels')}
                       </Typography.Text>
-                      {provider.models.map((model) =>
-                        renderModel({
-                          source: 'provider',
-                          provider_id: provider.id,
-                          model
-                        })
+                      {canManageModels && (
+                        <Flex gap="small" wrap>
+                          <Link to="/models/deployments" onClick={navigate}>
+                            {intl.formatMessage({
+                              id: 'menu.models.deployment'
+                            })}
+                          </Link>
+                          <Link to="/models/providers" onClick={navigate}>
+                            {intl.formatMessage({
+                              id: 'menu.models.providers'
+                            })}
+                          </Link>
+                        </Flex>
                       )}
                     </Flex>
                   ))}
-                </Flex>
-              )}
-            </Flex>
+                {!!deployments?.length && (
+                  <Flex vertical>
+                    <Typography.Text type="secondary">
+                      {t('composer.deployments')}
+                    </Typography.Text>
+                    {deployments.map(renderModel)}
+                  </Flex>
+                )}
+                {!!providers?.length && (
+                  <Flex vertical gap="small">
+                    <Typography.Text type="secondary">
+                      {t('composer.providers')}
+                    </Typography.Text>
+                    {providers.map((provider) => (
+                      <Flex
+                        vertical
+                        key={provider.id}
+                        style={{ paddingInlineStart: 'var(--ant-padding-xs)' }}
+                      >
+                        <Typography.Text type="secondary">
+                          {provider.name}
+                        </Typography.Text>
+                        {provider.models.map((model) =>
+                          renderModel({
+                            source: 'provider',
+                            provider_id: provider.id,
+                            model
+                          })
+                        )}
+                      </Flex>
+                    ))}
+                  </Flex>
+                )}
+              </Flex>
+            </OverlayScroller>
           </Flex>
         </div>
       }

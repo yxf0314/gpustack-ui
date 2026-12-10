@@ -1,3 +1,4 @@
+import { OverlayScroller } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Button, Flex, Input, Popover, Tag, Typography } from 'antd';
 import {
@@ -353,83 +354,84 @@ export default function ComposerInput({
       arrow={false}
       destroyOnHidden
       content={
-        <Flex
-          id={optionsId}
-          role="listbox"
-          aria-label={t('command.menu')}
-          vertical
-          gap="small"
+        <OverlayScroller
+          maxHeight="min(340px, 42vh)"
           style={{
+            padding: 0,
             width:
-              'min(380px, calc(' +
-              drawerWidth +
-              'px - 4 * var(--ant-padding)))',
-            maxHeight: 'min(340px, 42vh)',
-            overflowY: 'auto'
+              'min(380px, calc(' + drawerWidth + 'px - 4 * var(--ant-padding)))'
           }}
         >
-          {loading && (
-            <Typography.Text type="secondary">
-              {t('mention.loading')}
-            </Typography.Text>
-          )}
-          {mentions.length >= MAX_MENTIONS && (
-            <Typography.Text type="secondary">
-              {t('mention.limit')}
-            </Typography.Text>
-          )}
-          {!loading && !options.length && mentions.length < MAX_MENTIONS && (
-            <Typography.Text type="secondary">
-              {t('command.noMatches')}
-            </Typography.Text>
-          )}
-          {groups.map(
-            ({ title, options: group }) =>
-              !!group.length && (
-                <Flex key={title} role="group" aria-label={title} vertical>
-                  <Typography.Text type="secondary">{title}</Typography.Text>
-                  {group.map((option) => {
-                    const index = options.indexOf(option);
-                    return (
-                      <Button
-                        key={option.key}
-                        id={optionsId + '-' + option.key}
-                        color={index === activeIndex ? 'primary' : 'default'}
-                        variant={index === activeIndex ? 'filled' : 'text'}
-                        role="option"
-                        aria-selected={index === activeIndex}
-                        tabIndex={-1}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onMouseEnter={() => setActive(index)}
-                        onClick={() => choose(option)}
-                        style={{
-                          height: 'auto',
-                          minHeight: 'var(--ant-control-height)',
-                          whiteSpace: 'normal',
-                          textAlign: 'start',
-                          justifyContent: 'start'
-                        }}
-                      >
-                        <Flex vertical gap={2} align="start">
-                          <span>
-                            {option.label}{' '}
-                            {option.badge && (
-                              <Tag color="success">{option.badge}</Tag>
+          <Flex
+            id={optionsId}
+            role="listbox"
+            aria-label={t('command.menu')}
+            vertical
+            gap="small"
+          >
+            {loading && (
+              <Typography.Text type="secondary">
+                {t('mention.loading')}
+              </Typography.Text>
+            )}
+            {mentions.length >= MAX_MENTIONS && (
+              <Typography.Text type="secondary">
+                {t('mention.limit')}
+              </Typography.Text>
+            )}
+            {!loading && !options.length && mentions.length < MAX_MENTIONS && (
+              <Typography.Text type="secondary">
+                {t('command.noMatches')}
+              </Typography.Text>
+            )}
+            {groups.map(
+              ({ title, options: group }) =>
+                !!group.length && (
+                  <Flex key={title} role="group" aria-label={title} vertical>
+                    <Typography.Text type="secondary">{title}</Typography.Text>
+                    {group.map((option) => {
+                      const index = options.indexOf(option);
+                      return (
+                        <Button
+                          key={option.key}
+                          id={optionsId + '-' + option.key}
+                          color={index === activeIndex ? 'primary' : 'default'}
+                          variant={index === activeIndex ? 'filled' : 'text'}
+                          role="option"
+                          aria-selected={index === activeIndex}
+                          tabIndex={-1}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onMouseEnter={() => setActive(index)}
+                          onClick={() => choose(option)}
+                          style={{
+                            height: 'auto',
+                            minHeight: 'var(--ant-control-height)',
+                            whiteSpace: 'normal',
+                            textAlign: 'start',
+                            justifyContent: 'start'
+                          }}
+                        >
+                          <Flex vertical gap={2} align="start">
+                            <span>
+                              {option.label}{' '}
+                              {option.badge && (
+                                <Tag color="success">{option.badge}</Tag>
+                              )}
+                            </span>
+                            {option.description && (
+                              <Typography.Text type="secondary">
+                                {option.description}
+                              </Typography.Text>
                             )}
-                          </span>
-                          {option.description && (
-                            <Typography.Text type="secondary">
-                              {option.description}
-                            </Typography.Text>
-                          )}
-                        </Flex>
-                      </Button>
-                    );
-                  })}
-                </Flex>
-              )
-          )}
-        </Flex>
+                          </Flex>
+                        </Button>
+                      );
+                    })}
+                  </Flex>
+                )
+            )}
+          </Flex>
+        </OverlayScroller>
       }
     >
       <Input.TextArea
