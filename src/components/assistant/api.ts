@@ -39,6 +39,22 @@ export const assistantModelKey = (selection: AssistantModel) =>
         selection.model
       ]);
 
+export function isAssistantModelAvailable(
+  selection: AssistantModel,
+  models: AssistantModels
+): boolean {
+  if (selection.source === 'deployment') {
+    return models.deployments.some(
+      ({ model_id, model }) =>
+        model_id === selection.model_id && model === selection.model
+    );
+  }
+  return models.providers.some(
+    ({ id, models }) =>
+      id === selection.provider_id && models.includes(selection.model)
+  );
+}
+
 export type ChatMessage = {
   role: 'user' | 'assistant';
   content: string;

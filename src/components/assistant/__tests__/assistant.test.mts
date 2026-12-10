@@ -1380,26 +1380,81 @@ test('loads a default only on open and persists it for the composer and quick st
   assert.deepEqual(chatRequests[0].data.selection, savedModel);
 });
 
-test('keeps a saved selection on open without fetching a default', async (t) => {
+test('validates a saved selection on open and keeps it when available', async (t) => {
   const model = {
     source: 'provider',
     provider_id: 3,
     model: 'External-GPT'
   } as const;
   await mount(t, undefined, model);
-  assert.equal(callsTo('/assistant/models').length, 0);
+  assert.equal(callsTo('/assistant/models').length, 1);
   assert.equal(modelPickerTrigger()?.textContent, model.model);
   assert.equal(chatBody().querySelector('[data-spin]'), null);
   assert.deepEqual(storedSelection(), model);
 });
 
-test('keeps a manual choice when the default response resolves in the same turn', async (t) => {
+test('blocks a deleted saved deployment and preserves the draft until reselected', async (t) => {
+  await mount(t, undefined, savedModel, false);
+  assistantModels = { deployments: [], providers: assistantModels.providers };
+  const pending = Promise.withResolvers<AssistantModels>();
+  pendingModelList = pending.promise;
+  await act(async () => findButton('assistant.title').click());
+  await submitQuestion();
+  assert.equal(chatRequests.length, 0);
+
+  await act(async () => pending.resolve(assistantModels));
+  assert.equal(modelPickerTrigger()?.textContent, 'assistant.settings.choose');
+  assert.match(document.body.textContent!, /assistant.settings.unavailable/);
+  assert.deepEqual(storedSelection(), savedModel);
+  await act(async () => findButton('assistant.send').click());
+  assert.equal(chatRequests.length, 0);
+  assert.equal(composer().value, question);
+
+  pendingModelList = undefined;
+  await openComposerPicker();
+  await act(async () => findButton('External-Qwen').click());
+  const replacement = {
+    source: 'provider',
+    provider_id: 2,
+    model: 'External-Qwen'
+  };
+  assert.deepEqual(storedSelection(), replacement);
+  assert.equal(composer().value, question);
+  await act(async () => findButton('assistant.send').click());
+  assert.deepEqual(chatRequests[0].data.selection, replacement);
+});
+
+test('invalidates a provider model on picker refresh even when another provider offers the same name', async (t) => {
+  const model = {
+    source: 'provider',
+    provider_id: 3,
+    model: 'External-GPT'
+  } as const;
+  await mount(t, undefined, model);
+  assert.equal(modelPickerTrigger()?.textContent, model.model);
+  assistantModels = {
+    ...assistantModels,
+    providers: assistantModels.providers.filter((provider) => provider.id !== 3)
+  };
+  await openComposerPicker();
+  assert.equal(modelPickerTrigger()?.textContent, 'assistant.settings.choose');
+  assert.equal(findButton(model.model).getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(storedSelection(), model);
+  await submitQuestion();
+  assert.equal(chatRequests.length, 0);
+});
+
+test('keeps a manual choice when an older model list resolves after a refresh', async (t) => {
   await mount(t, undefined, null, false);
   const pending = Promise.withResolvers<AssistantModels>();
   pendingModelList = pending.promise;
   await act(async () => findButton('assistant.title').click());
+  const [firstRequest] = callsTo('/assistant/models') as {
+    signal: AbortSignal;
+  }[];
   pendingModelList = undefined;
   const trigger = await openComposerPicker();
+  assert.ok(firstRequest.signal.aborted);
   await act(async () => {
     findButton('External-Qwen').click();
     pending.resolve(assistantModels);
@@ -1604,14 +1659,38 @@ test('searches grouped models and keeps the draft and assistant settings in sync
   assert.equal(chatRequests[0].data.max_tool_rounds, 30);
   assert.equal(chatRequests[0].data.context_messages, 10);
 
+  const newModel: AssistantModel = {
+    source: 'provider',
+    provider_id: 4,
+    model: 'New Model'
+  };
+  assistantModels = {
+    ...assistantModels,
+    providers: [
+      ...assistantModels.providers,
+      {
+        id: newModel.provider_id,
+        name: 'New Provider',
+        models: [newModel.model]
+      }
+    ]
+  };
   await act(async () => findButton('assistant.settings.title').click());
+  const modelEdit = document.querySelector<HTMLSelectElement>(
+    'select[aria-label="assistant.settings.model"]'
+  )!;
+  await act(async () => {
+    modelEdit.value = JSON.stringify(['provider', 4, newModel.model]);
+    modelEdit.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  });
   const roundEdit = document.querySelector<HTMLInputElement>(
     'input[aria-label="assistant.settings.rounds"]'
   )!;
   await enterText(roundEdit, '40');
   await act(async () => findButton('common.button.save').click());
-  assert.match(trigger.textContent!, /External-Qwen/);
+  assert.equal(trigger.textContent, newModel.model);
   await submitQuestion();
+  assert.deepEqual(chatRequests[1].data.selection, newModel);
   assert.equal(chatRequests[1].data.max_tool_rounds, 40);
   assert.ok(document.querySelector('aside'));
 });
@@ -1625,12 +1704,17 @@ test('retries a failed model list and links to model management when the tenant 
     panel.querySelector('[role="alert"]')?.textContent ?? '',
     /assistant.settings.loadFailed/
   );
-  assert.equal(callsTo('/assistant/models').length, 1);
+  assert.equal(callsTo('/assistant/models').length, 2);
+  assert.deepEqual(storedSelection(), savedModel);
+  assert.doesNotMatch(
+    document.body.textContent!,
+    /assistant.settings.unavailable/
+  );
 
   failModelList = false;
   assistantModels = { deployments: [], providers: [] };
   await act(async () => findButton('assistant.composer.retry').click());
-  assert.equal(callsTo('/assistant/models').length, 2);
+  assert.equal(callsTo('/assistant/models').length, 3);
   assert.match(panel.textContent!, /assistant.composer.noModels/);
   assert.deepEqual(
     Array.from(panel.querySelectorAll('a'), (link) =>
@@ -2377,10 +2461,13 @@ test('hides the dock behind page drawers and restores the same chat and draft', 
 });
 
 test('keeps send and stop actions named and usable in a compact composer', async (t) => {
-  await mount(t, undefined, {
+  const model = {
     ...savedModel,
     model: 'example/long-namespaced-model-with-multiple-suffixes'
-  });
+  };
+  await mount(t, undefined, model, false);
+  assistantModels = { deployments: [model], providers: [] };
+  await act(async () => findButton('assistant.title').click());
   const defaultWidth = window.innerWidth;
   t.after(() => {
     Object.defineProperty(window, 'innerWidth', {

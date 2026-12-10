@@ -16,9 +16,11 @@ import { useAssistantModel } from './use-assistant-model';
 
 export default function AssistantSettings({
   onClose,
+  onSave,
   sending
 }: {
   onClose: () => void;
+  onSave: () => void;
   sending: boolean;
 }) {
   const intl = useIntl();
@@ -134,7 +136,7 @@ export default function AssistantSettings({
         if (selected) preferences.save(selected.model);
         preferences.saveRounds(roundLimit);
         preferences.saveContextMessages(messageLimit);
-        onClose();
+        onSave();
       }}
     >
       <Flex vertical gap="small">

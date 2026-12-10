@@ -1,31 +1,34 @@
 import { CheckOutlined, DownOutlined, SearchOutlined } from '@ant-design/icons';
 import { Link, useIntl } from '@umijs/max';
 import { Alert, Button, Flex, Input, Popover, Spin, Typography } from 'antd';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   assistantModelKey,
-  getAssistantModels,
   type AssistantModel,
   type AssistantModels
 } from './api';
 
-type ModelList =
+export type AssistantModelList =
   | { status: 'loading' | 'error' }
   | { status: 'loaded'; models: AssistantModels };
 
 type ComposerPickerProps = {
+  list: AssistantModelList;
   selection?: AssistantModel;
   disabled: boolean;
   canManageModels: boolean;
   onSelect: (model: AssistantModel) => void;
+  onRefresh: () => void;
   onNavigate: () => void;
 };
 
 export default function ComposerPicker({
+  list,
   selection,
   disabled,
   canManageModels,
   onSelect,
+  onRefresh,
   onNavigate
 }: ComposerPickerProps) {
   const intl = useIntl();
@@ -33,35 +36,14 @@ export default function ComposerPicker({
   const modelLabel = selection?.model ?? t('settings.choose');
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const request = useRef<AbortController | undefined>(undefined);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [list, setList] = useState<ModelList>({ status: 'loading' });
-
-  useEffect(() => () => request.current?.abort(), []);
-
-  const loadModels = () => {
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    setList({ status: 'loading' });
-    return getAssistantModels(controller.signal).then(
-      (models) => {
-        if (!controller.signal.aborted) setList({ status: 'loaded', models });
-      },
-      () => {
-        if (!controller.signal.aborted) setList({ status: 'error' });
-      }
-    );
-  };
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (next) {
       setQuery('');
-      void loadModels();
-    } else {
-      request.current?.abort();
+      onRefresh();
     }
   };
 
@@ -165,9 +147,7 @@ export default function ComposerPicker({
                     showIcon
                     title={t('settings.loadFailed')}
                   />
-                  <Button onClick={() => void loadModels()}>
-                    {t('composer.retry')}
-                  </Button>
+                  <Button onClick={onRefresh}>{t('composer.retry')}</Button>
                 </Flex>
               )}
               {models &&

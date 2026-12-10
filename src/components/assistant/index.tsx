@@ -28,7 +28,6 @@ import { Resizable } from 're-resizable';
 import {
   Suspense,
   lazy,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -42,6 +41,7 @@ import {
   MAX_IMAGE_URL_LENGTH,
   getAssistantModels,
   getRequestError,
+  isAssistantModelAvailable,
   pickDefaultAssistantModel,
   sendAssistantChat,
   type AssistantMention,
@@ -76,7 +76,7 @@ import ComposerInput, {
   type AttachmentCommand,
   type ComposerMenu
 } from './composer-input';
-import ComposerPicker from './composer-picker';
+import ComposerPicker, { type AssistantModelList } from './composer-picker';
 import DeployModelCard from './deploy-model-card';
 import type { DeploymentTarget } from './deployment-observation';
 import {
@@ -186,7 +186,7 @@ export default function Assistant({
     <AssistantDrawer
       key={scope}
       actionContainer={actionContainer}
-      selection={selection}
+      savedSelection={selection}
       onSelectModel={save}
       rounds={rounds}
       contextMessages={contextMessages}
@@ -196,13 +196,13 @@ export default function Assistant({
 
 function AssistantDrawer({
   actionContainer,
-  selection,
+  savedSelection,
   onSelectModel,
   rounds,
   contextMessages = DEFAULT_CONTEXT_MESSAGES
 }: {
   actionContainer?: HTMLElement | null;
-  selection?: AssistantModel;
+  savedSelection?: AssistantModel;
   onSelectModel: (model: AssistantModel, onlyIfUnset?: boolean) => void;
   rounds: ToolRounds;
   contextMessages?: number;
@@ -217,9 +217,17 @@ function AssistantDrawer({
     context.name ?? (context.resource_id ? `#${context.resource_id}` : '');
   const { canSeeOrgAdmin } = useAccess();
   const [open, setOpen] = useState(false);
-  const [modelLoadState, setModelLoadState] = useState<
-    'idle' | 'loading' | 'empty' | 'error'
-  >('idle');
+  const [modelList, setModelList] = useState<AssistantModelList>({
+    status: 'loading'
+  });
+  const models = modelList.status === 'loaded' ? modelList.models : undefined;
+  const selection =
+    savedSelection &&
+    models &&
+    isAssistantModelAvailable(savedSelection, models)
+      ? savedSelection
+      : undefined;
+  const unavailableSelection = !!savedSelection && !!models && !selection;
   const modelRequest = useRef<AbortController>();
   const [logTarget, setLogTarget] = useState<DeploymentLogTarget>();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -270,35 +278,35 @@ function AssistantDrawer({
   const inputRef = useRef<ComponentRef<typeof Input.TextArea>>(null);
   const menuRef = useRef<ComposerMenu>(null);
 
-  const loadDefaultModel = useCallback(async () => {
+  const loadModels = async () => {
     modelRequest.current?.abort();
     const controller = new AbortController();
     modelRequest.current = controller;
-    setModelLoadState('loading');
-    let models;
+    setModelList({ status: 'loading' });
+    let nextModels;
     try {
-      models = await getAssistantModels(controller.signal);
+      nextModels = await getAssistantModels(controller.signal);
     } catch {
-      if (!controller.signal.aborted) setModelLoadState('error');
+      if (!controller.signal.aborted) setModelList({ status: 'error' });
       return;
     }
     if (controller.signal.aborted) return;
-    const model = pickDefaultAssistantModel(models);
-    if (model) onSelectModel(model, true);
-    else setModelLoadState('empty');
-  }, [onSelectModel]);
-
-  useEffect(() => {
-    if (!open || selection) {
-      setModelLoadState('idle');
-      return;
+    setModelList({ status: 'loaded', models: nextModels });
+    if (!savedSelection) {
+      const model = pickDefaultAssistantModel(nextModels);
+      if (model) onSelectModel(model, true);
     }
-    void loadDefaultModel();
-    return () => modelRequest.current?.abort();
-  }, [open, selection, loadDefaultModel]);
+  };
+
+  const handleOpen = () => {
+    if (open) return;
+    setOpen(true);
+    void loadModels();
+  };
 
   useEffect(
     () => () => {
+      modelRequest.current?.abort();
       activeRequest.current?.abort();
       attachmentEpoch.current += 1;
     },
@@ -347,7 +355,7 @@ function AssistantDrawer({
   }, [open]);
   useEffect(() => {
     if (!openRequest) return;
-    setOpen(true);
+    handleOpen();
     setExcludedContext('');
     draftRevision.current += 1;
     setInput((draft) =>
@@ -374,7 +382,6 @@ function AssistantDrawer({
     else setUnseen(true);
   }, [entries, error, visibleOpen, sending]);
 
-  const handleOpen = () => setOpen(true);
   const handleClose = () => {
     modelRequest.current?.abort();
     setOpen(false);
@@ -964,7 +971,10 @@ function AssistantDrawer({
   };
 
   const composerActionLabel = t(sending ? 'stop' : 'send');
-  const showModelRequired = !selection && entries.length > 0;
+  const showModelRequired =
+    unavailableSelection || (!selection && !!models && entries.length > 0);
+  const showModelOnboarding =
+    !entries.length && models && !pickDefaultAssistantModel(models);
 
   return (
     <DeploymentLogsContext.Provider value={handleViewLogs}>
@@ -1259,7 +1269,11 @@ function AssistantDrawer({
               )}
               {showModelRequired && (
                 <Typography.Text id="assistant-model-required" type="secondary">
-                  {t('composer.required')}
+                  {t(
+                    unavailableSelection
+                      ? 'settings.unavailable'
+                      : 'composer.required'
+                  )}
                 </Typography.Text>
               )}
               <Flex align="center" justify="end" gap="small" wrap>
@@ -1317,10 +1331,12 @@ function AssistantDrawer({
                 >
                   {open && (
                     <ComposerPicker
+                      list={modelList}
                       selection={selection}
                       disabled={sending}
                       canManageModels={canSeeOrgAdmin}
                       onSelect={onSelectModel}
+                      onRefresh={loadModels}
                       onNavigate={handleClose}
                     />
                   )}
@@ -1395,29 +1411,24 @@ function AssistantDrawer({
                   </Flex>
                 </>
               )}
-              {open &&
-                !selection &&
-                (modelLoadState === 'idle' || modelLoadState === 'loading') && (
-                  <Flex justify="center" style={{ margin: 'auto' }}>
-                    <Spin />
-                  </Flex>
-                )}
-              {!selection && modelLoadState === 'error' && (
+              {open && modelList.status === 'loading' && (
+                <Flex justify="center" style={{ margin: 'auto' }}>
+                  <Spin />
+                </Flex>
+              )}
+              {modelList.status === 'error' && (
                 <Alert
                   type="error"
                   title={t('settings.loadFailed')}
                   showIcon
                   action={
-                    <Button
-                      size="small"
-                      onClick={() => void loadDefaultModel()}
-                    >
+                    <Button size="small" onClick={() => void loadModels()}>
                       {t('composer.retry')}
                     </Button>
                   }
                 />
               )}
-              {!entries.length && !selection && modelLoadState === 'empty' && (
+              {showModelOnboarding && (
                 <Flex
                   vertical
                   align="center"
@@ -1773,6 +1784,10 @@ function AssistantDrawer({
       {settingsOpen && (
         <AssistantSettings
           onClose={() => setSettingsOpen(false)}
+          onSave={() => {
+            setSettingsOpen(false);
+            if (open) void loadModels();
+          }}
           sending={sending}
         />
       )}
