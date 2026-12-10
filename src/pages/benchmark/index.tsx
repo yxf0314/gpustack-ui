@@ -290,6 +290,7 @@ const Benchmark: React.FC = () => {
       ></AddBenchmarkModal>
       <ViewLogsModal
         open={openViewLogsModalStatus.open}
+        benchmark={openViewLogsModalStatus.benchmark}
         url={openViewLogsModalStatus.url}
         tail={openViewLogsModalStatus.tail}
         onCancel={closeViewLogsModal}

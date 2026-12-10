@@ -1,3 +1,4 @@
+import { usePublishAssistantContext } from '@/components/assistant/page-context';
 import { LogsViewer } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
 import { Modal } from 'antd';
@@ -6,6 +7,7 @@ import React, { useCallback, useEffect } from 'react';
 type ViewModalProps = {
   open: boolean;
   url: string;
+  benchmark?: { id: number; name: string };
   tail?: number;
   status?: string;
   onCancel: () => void;
@@ -13,7 +15,17 @@ type ViewModalProps = {
 
 const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
   const intl = useIntl();
-  const { open, onCancel, tail, url, status } = props || {};
+  const { open, onCancel, tail, url, status, benchmark } = props || {};
+  usePublishAssistantContext(
+    open && benchmark?.id
+      ? {
+          resource: 'benchmark',
+          resource_id: benchmark.id,
+          name: benchmark.name?.slice(0, 160),
+          tab: 'logs'
+        }
+      : undefined
+  );
   const logsViewerRef = React.useRef<any>(null);
   const requestRef = React.useRef<any>(null);
   const contentRef = React.useRef<any>(null);

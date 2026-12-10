@@ -1,20 +1,28 @@
+import AssistantIcon from '@/components/assistant/assistant-icon';
+import {
+  useAttachAssistantExcerpt,
+  usePublishAssistantContext
+} from '@/components/assistant/page-context';
 import { CloseOutlined, QuestionCircleOutlined } from '@ant-design/icons';
 import { BaseSelect, LogsViewer, useChunkRequest } from '@gpustack/core-ui';
 import { useIntl } from '@umijs/max';
-import { Button, Checkbox, Flex, Modal, Tooltip } from 'antd';
+import { Button, Checkbox, Flex, Tooltip } from 'antd';
 import dayjs from 'dayjs';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MODELS_API } from '../apis';
 
 import { InstanceRealtimeLogStatus, InstanceStatusMap } from '../config';
 import useQueryModelInstanceRestartCount, {
   RestartOption
 } from '../services/use-query-instance-restart-count';
+import styles from './view-logs-modal.module.less';
 
-type ViewModalProps = {
+export type ViewModalProps = {
   open: boolean;
   url: string;
   id?: number;
+  name?: string;
   modelId?: number | string;
   tail?: number;
   status?: string;
@@ -23,6 +31,7 @@ type ViewModalProps = {
 
 const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
   const intl = useIntl();
+  const titleId = useId();
   const { setChunkRequest } = useChunkRequest();
   const { open, url, onCancel, tail, status } = props || {};
   const [enableScorllLoad, setEnableScorllLoad] = useState(true);
@@ -40,14 +49,44 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
   const { countOptions, fetchData, cancelRequest } =
     useQueryModelInstanceRestartCount();
   const requestRef = React.useRef<any>(null);
-  const contentRef = React.useRef<any>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const containerOption = countOptions.find(
+    (option) => option.value === selectedContainer
+  );
+  const instanceContext = props.id
+    ? {
+        resource: 'instance' as const,
+        resource_id: props.id,
+        name: props.name?.slice(0, 160),
+        model_id: Number(props.modelId) || undefined,
+        tab: 'logs',
+        selected: (containerOption?.label ?? params.container_name)?.slice(
+          0,
+          160
+        ),
+        restart:
+          params.source?.slice(0, 160) ??
+          (params.previous ? 'previous' : 'current')
+      }
+    : undefined;
+  usePublishAssistantContext(open ? instanceContext : undefined);
+  const attachExcerpt = useAttachAssistantExcerpt(
+    open ? instanceContext : undefined
+  );
+  const analyzeLogs = () => {
+    if (!instanceContext) return;
+    const selection = window.getSelection();
+    const container = contentRef.current;
+    const excerpt =
+      selection &&
+      container?.contains(selection.anchorNode) &&
+      container.contains(selection.focusNode)
+        ? selection.toString().trim().slice(0, 2000)
+        : '';
+    attachExcerpt(excerpt);
+  };
 
-  const currentWorkerCountList = useMemo(() => {
-    return (
-      countOptions?.find((option) => option.value === selectedContainer)
-        ?.children || []
-    );
-  }, [countOptions, selectedContainer]);
+  const currentWorkerCountList = containerOption?.children ?? [];
 
   const filteredCountOptions = useMemo(() => {
     if (!showPrevious) return countOptions;
@@ -62,10 +101,36 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
     );
   }, [countOptions]);
 
-  const handleCancel = useCallback(() => {
+  const handleCancel = () => {
     logsViewerRef.current?.abort();
     onCancel();
-  }, [onCancel]);
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (
+      event.defaultPrevented ||
+      !event.currentTarget.contains(event.target as Node)
+    )
+      return;
+    if (event.key === 'Escape') {
+      // Let an open select or dropdown handle Escape first.
+      if ((event.target as HTMLElement).closest('[aria-expanded="true"]'))
+        return;
+      event.stopPropagation();
+      handleCancel();
+    } else if (
+      (event.ctrlKey || event.metaKey) &&
+      event.key === 'a' &&
+      event.target === contentRef.current
+    ) {
+      event.preventDefault();
+      const range = document.createRange();
+      range.selectNodeContents(contentRef.current);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }
+  };
 
   const updateHandler = (list: any) => {
     const data = list?.find((item: any) => item.data?.id === props.id);
@@ -80,30 +145,7 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
   };
 
   useEffect(() => {
-    const handleKeyDown = (e: any) => {
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        e.key === 'a' &&
-        contentRef.current?.contains(document.activeElement)
-      ) {
-        e.preventDefault();
-        if (contentRef.current) {
-          const range = document.createRange();
-          range.selectNodeContents(contentRef.current);
-          const selection = window.getSelection();
-          selection?.removeAllRanges();
-          selection?.addRange(range);
-        }
-      }
-    };
-
-    if (open) {
-      document.addEventListener('keydown', handleKeyDown);
-    }
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
+    if (open) contentRef.current?.focus({ preventScroll: true });
   }, [open]);
 
   const cancelOnClose = () => {
@@ -132,16 +174,13 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
       });
     }
     setSelectedContainer(option?.parentValue || null);
+    setShowPrevious(option?.previous ?? false);
   };
 
-  const handleContainerChange = (value: string, option: any) => {
-    setSelectedContainer(value);
-    setShowPrevious(false);
-    const counts = option?.children || [];
-    const lastItem = counts.find((item: any) => !item.previous);
-    if (lastItem) {
-      handleOnChange(lastItem);
-    }
+  const handleContainerChange = (_value: string, option: any) => {
+    const runs: RestartOption[] = option?.children || [];
+    const run = runs.find((item) => item.previous === showPrevious) ?? runs[0];
+    handleOnChange(run);
   };
 
   const showCascader =
@@ -150,43 +189,34 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
 
   const handleOnChecked = (e: any) => {
     const checked = e.target.checked;
-    setShowPrevious(checked);
-
-    if (checked) {
-      const currentPrev = currentWorkerCountList.find((item) => item.previous);
-      if (currentPrev) {
-        handleOnChange(currentPrev);
-        return;
-      }
-      const mainOptionWithPrev = countOptions?.find(
-        (option) =>
-          option.isMain && option.children?.some((child) => child.previous)
-      );
-      const prevChild = mainOptionWithPrev?.children?.find(
-        (child) => child.previous
-      );
-      if (prevChild) {
-        handleOnChange(prevChild);
-      }
-      return;
-    }
-
-    const currentItem = currentWorkerCountList.find((item) => !item.previous);
-    handleOnChange(currentItem);
+    const run =
+      currentWorkerCountList.find((item) => item.previous === checked) ??
+      countOptions
+        .find(
+          (option) =>
+            option.isMain &&
+            option.children?.some((item) => item.previous === checked)
+        )
+        ?.children?.find((item) => item.previous === checked) ??
+      countOptions
+        .flatMap((option) => option.children ?? [])
+        .find((item) => item.previous === checked);
+    handleOnChange(run);
   };
 
   const optionRender = (option: any) => {
     const optionData = option?.data || option;
-    const [container, worker] = optionData.label.split(':');
+    const { container, name: worker } = optionData;
     const startAt = optionData.start_at
       ? dayjs(optionData.start_at).format('YYYY-MM-DD HH:mm:ss')
       : '';
 
     return (
       <Flex align="center" justify="space-between">
-        <Flex align="center" gap={8}>
-          <span>{container}</span>
-          <span className="text-tertiary">[{worker}]</span>
+        <Flex align="center" gap="small" style={{ minWidth: 0 }}>
+          <span className={styles.containerLabel} title={optionData.label}>
+            {container} <span className="text-tertiary">[{worker}]</span>
+          </span>
         </Flex>
         {startAt && <span className="text-tertiary">{startAt}</span>}
       </Flex>
@@ -195,18 +225,26 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
 
   const renderTitle = () => {
     return (
-      <span className="flex-between flex-center gap-16" style={{ height: 40 }}>
-        <span style={{ fontWeight: 'var(--font-weight-semibold)' }}>
+      <Flex
+        align="center"
+        gap="small"
+        justify="space-between"
+        wrap
+        className={styles.header}
+      >
+        <span
+          id={titleId}
+          style={{ fontWeight: 'var(--font-weight-semibold)' }}
+        >
           {intl.formatMessage({ id: 'common.button.viewlog' })}
         </span>
-        <span className="flex-center gap-8" style={{ height: 32 }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 16,
-              marginRight: 8
-            }}
+        {(hasPreviousContainer || showCascader) && (
+          <Flex
+            align="center"
+            justify="flex-end"
+            gap="small"
+            wrap
+            style={{ flex: 1, minWidth: 0 }}
           >
             {hasPreviousContainer && (
               <Checkbox onChange={handleOnChecked} checked={showPrevious}>
@@ -255,19 +293,36 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
                 labelRender={optionRender}
                 optionRender={optionRender}
                 onChange={handleContainerChange}
-                style={{ width: 360 }}
+                style={{ width: 360, maxWidth: '100%' }}
               ></BaseSelect>
             )}
-          </div>
+          </Flex>
+        )}
+        <Flex align="center" gap="small" style={{ marginInlineStart: 'auto' }}>
+          {instanceContext && (
+            <Tooltip
+              title={intl.formatMessage({ id: 'assistant.analyzeLogs' })}
+            >
+              <Button
+                type="text"
+                size="middle"
+                icon={<AssistantIcon size={20} />}
+                aria-label={intl.formatMessage({ id: 'assistant.analyzeLogs' })}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={analyzeLogs}
+              />
+            </Tooltip>
+          )}
           <Button
             type="text"
             color="default"
             icon={<CloseOutlined />}
+            aria-label={intl.formatMessage({ id: 'common.button.close' })}
             onClick={handleCancel}
             size="middle"
           ></Button>
-        </span>
-      </span>
+        </Flex>
+      </Flex>
     );
   };
 
@@ -277,7 +332,6 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
       setIsDownloading(status === InstanceStatusMap.Downloading);
       setEnableScorllLoad(!InstanceRealtimeLogStatus.includes(status || ''));
       handleOnChange();
-      setShowPrevious(false);
       requestRef.current?.current?.cancel?.();
       requestRef.current = setChunkRequest({
         url: `${MODELS_API}/${props.modelId}/instances`,
@@ -300,31 +354,21 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
     };
   }, [props.id, open]);
 
-  return (
-    <Modal
-      title={renderTitle()}
-      open={open}
-      centered={true}
-      onCancel={handleCancel}
-      destroyOnHidden={true}
-      closeIcon={false}
-      mask={{
-        closable: false
-      }}
-      keyboard={true}
-      styles={{
-        container: {
-          padding: '12px 24px 24px 20px',
-          borderRadius: 0
-        }
-      }}
-      width="100%"
-      footer={null}
+  if (!open) return null;
+
+  return createPortal(
+    <Flex
+      vertical
+      gap="small"
+      className={styles.overlay}
+      role="dialog"
+      aria-labelledby={titleId}
+      onKeyDown={handleKeyDown}
     >
-      <div className="viewer-wrapper" ref={contentRef}>
+      {renderTitle()}
+      <div className={styles.viewer} ref={contentRef} tabIndex={0}>
         <LogsViewer
           ref={logsViewerRef}
-          diffHeight={91}
           url={url}
           tail={tail}
           enableScorllLoad={enableScorllLoad}
@@ -337,7 +381,8 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
           params={params}
         ></LogsViewer>
       </div>
-    </Modal>
+    </Flex>,
+    document.body
   );
 };
 

@@ -23,11 +23,19 @@ let fieldsValueOverride: { active: boolean; value: any } = {
   value: undefined
 };
 
+mock.module(
+  new URL(
+    '../../../../../components/assistant/use-assistant-scope.ts',
+    import.meta.url
+  ).href,
+  { namedExports: { useAssistantScope: () => 'test-scope' } }
+);
 mock.module('@umijs/max', {
   namedExports: {
     useIntl: () => ({
       formatMessage: ({ id }: any) => id
     }),
+    useLocation: () => ({ pathname: '/models/deployments', search: '' }),
     request: (url: string, options: InventoryRequestOptions) =>
       requestInventory(url, options)
   }
@@ -229,7 +237,8 @@ const mountModal = (t: TestContext) => {
           clusterList: [],
           currentData: {
             data,
-            isGGUF: false
+            isGGUF: false,
+            row: { id: 1, name: 'deployment' }
           },
           onCancel: () => {},
           onOk: () => {},

@@ -18,6 +18,13 @@ const requestNotice = ({ state }: any) =>
     ? createElement('p', {}, `Request failed: ${state.error.response.status}`)
     : null;
 mock.module('@gpustack/core-ui', { namedExports: { HeaderLeft: wrap } });
+mock.module(
+  new URL(
+    '../../../../components/assistant/use-assistant-scope.ts',
+    import.meta.url
+  ).href,
+  { namedExports: { useAssistantScope: () => 'test-scope' } }
+);
 mock.module('@umijs/max', {
   namedExports: {
     useSearchParams: () => [new URLSearchParams({ id: '7' })],
@@ -65,8 +72,10 @@ mock.module(new URL('../components/detail.module.less', import.meta.url).href, {
   defaultExport: {}
 });
 mock.module(
-  new URL('../../../_components/page-breadcrumb/index.module.less', import.meta.url)
-    .href,
+  new URL(
+    '../../../_components/page-breadcrumb/index.module.less',
+    import.meta.url
+  ).href,
   { defaultExport: {} }
 );
 mock.module(new URL('../components/gpu-switcher.tsx', import.meta.url).href, {
