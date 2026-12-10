@@ -1,5 +1,6 @@
 import { routeCacheAtom, setRouteCache } from '@/atoms/route-cache';
 import { userAtom } from '@/atoms/user';
+import Assistant from '@/components/assistant';
 import { getCoreUIProviderProps } from '@/components/core-ui-provider-props';
 import DarkMask from '@/components/dark-mask';
 import '@/components/iconfont/iconfont.js';
@@ -37,10 +38,10 @@ import {
   useNavigate,
   type IRoute
 } from '@umijs/max';
-import { App, Button, ConfigProvider, Modal } from 'antd';
+import { App, Button, ConfigProvider, Flex, Modal } from 'antd';
 import { useAtom } from 'jotai';
 import 'overlayscrollbars/overlayscrollbars.css';
-import { Fragment, useEffect, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { PageContainerInner } from '../pages/_components/page-box';
 import AccessLayout from './access-layout';
 import ErrorBoundary from './error-boundary';
@@ -148,6 +149,13 @@ export default (props: any) => {
   // resolve startup permission before issuing them on a SPA login.
   const currentUser = initialState?.currentUser;
   const username = currentUser?.username;
+  const showAssistant =
+    !!username &&
+    location.pathname !== loginPath &&
+    !currentUser?.require_password_change &&
+    !userInfo?.require_password_change;
+  const [assistantActionContainer, setAssistantActionContainer] =
+    useState<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     if (!username || !setInitialState || probedForUserRef.current === username)
@@ -436,29 +444,38 @@ export default (props: any) => {
               {...runtimeConfig}
               ErrorBoundary={ErrorBoundary}
             >
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  height: '100vh',
-                  overflow: 'hidden'
-                }}
-              >
+              <Flex vertical style={{ height: '100vh', overflow: 'hidden' }}>
                 <PluginExtraFields name="GlobalBanner" />
-                <Exception
-                  route={matchedRoute}
-                  notFound={runtimeConfig?.notFound}
-                  noFound={runtimeConfig?.noFound}
-                  unAccessible={runtimeConfig?.unAccessible}
-                  noAccessible={runtimeConfig?.noAccessible}
-                >
-                  <PageContainerInner>
-                    <div>
-                      <Outlet />
-                    </div>
-                  </PageContainerInner>
-                </Exception>
-              </div>
+                <Flex style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
+                  <Flex
+                    vertical
+                    style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}
+                  >
+                    <Exception
+                      route={matchedRoute}
+                      notFound={runtimeConfig?.notFound}
+                      noFound={runtimeConfig?.noFound}
+                      unAccessible={runtimeConfig?.unAccessible}
+                      noAccessible={runtimeConfig?.noAccessible}
+                    >
+                      <PageContainerInner
+                        assistantActionRef={
+                          showAssistant
+                            ? setAssistantActionContainer
+                            : undefined
+                        }
+                      >
+                        <div>
+                          <Outlet />
+                        </div>
+                      </PageContainerInner>
+                    </Exception>
+                  </Flex>
+                  {showAssistant && (
+                    <Assistant actionContainer={assistantActionContainer} />
+                  )}
+                </Flex>
+              </Flex>
               {NoResourceModal}
               {contextHolder}
             </ProLayout>

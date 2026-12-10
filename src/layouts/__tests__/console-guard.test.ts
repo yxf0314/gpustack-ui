@@ -16,7 +16,15 @@ const compiled = ts.transpileModule(source, {
   }
 }).outputText;
 
-function renderLayout(mode?: string) {
+function renderLayout(
+  mode?: string,
+  auth: {
+    signedIn?: boolean;
+    mustChangePassword?: boolean;
+    storedMustChangePassword?: boolean;
+    pathname?: string;
+  } = {}
+) {
   const mounted: string[] = [];
   const effects: Array<() => unknown> = [];
   let probes = 0;
@@ -52,6 +60,7 @@ function renderLayout(mode?: string) {
     },
     '@/atoms/user': { userAtom },
     '@/atoms/route-cache': { routeCacheAtom: {} },
+    '@/components/assistant': { default: mark('assistant') },
     '@/components/core-ui-provider-props': {
       getCoreUIProviderProps: () => ({ hooks: {} })
     },
@@ -87,7 +96,16 @@ function renderLayout(mode?: string) {
     '@@/plugin-access': { useAccessMarkedRoutes: () => [{}] },
     '@@/plugin-model': {
       useModel: () => ({
-        initialState: { currentUser: { id: 1, username: 'admin' } },
+        initialState: {
+          currentUser:
+            auth.signedIn === false
+              ? undefined
+              : {
+                  id: 1,
+                  username: 'admin',
+                  require_password_change: auth.mustChangePassword
+                }
+        },
         setInitialState() {}
       })
     },
@@ -100,7 +118,7 @@ function renderLayout(mode?: string) {
     '@gpustack/core-ui': { CoreUIProvider: passthrough, IconFont: () => null },
     '@umijs/max': {
       Outlet: mark('route'),
-      useLocation: () => ({ pathname: '/dashboard' }),
+      useLocation: () => ({ pathname: auth.pathname ?? '/dashboard' }),
       useNavigate: () => (path: string) => navigated.push(path),
       useIntl: () => ({ formatMessage: ({ id }: any) => id }),
       useAppData: () => ({ clientRoutes: [] }),
@@ -110,10 +128,26 @@ function renderLayout(mode?: string) {
     antd: {
       App: passthrough,
       ConfigProvider: passthrough,
+      Flex: passthrough,
       Modal: { useModal: () => [null, null] }
     },
-    jotai: { useAtom: (atom: any) => [atom === userAtom ? {} : new Map()] },
-    '../pages/_components/page-box': { PageContainerInner: passthrough },
+    jotai: {
+      useAtom: (atom: any) => [
+        atom === userAtom
+          ? { require_password_change: auth.storedMustChangePassword }
+          : new Map()
+      ]
+    },
+    '../pages/_components/page-box': {
+      PageContainerInner: ({ children, assistantActionRef }: any) =>
+        h(
+          React.Fragment,
+          null,
+          assistantActionRef &&
+            h('span', { 'data-assistant-action-slot': true }),
+          children
+        )
+    },
     './Exception': { default: passthrough },
     './Logo': { LogoIcon: () => null, SLogoIcon: () => null },
     './error-boundary': { default: passthrough },
@@ -163,6 +197,20 @@ for (const mode of ['normal', undefined]) {
     const result = renderLayout(mode);
     assert.ok(result.mounted.includes('organization-switcher'));
     assert.ok(result.mounted.includes('route'));
+    assert.ok(result.mounted.includes('assistant'));
+    assert.match(result.html, /data-assistant-action-slot/);
+  });
+}
+for (const [name, auth] of [
+  ['signed-out state', { signedIn: false }],
+  ['login route', { pathname: '/login' }],
+  ['required password change', { mustChangePassword: true }],
+  ['stored password change requirement', { storedMustChangePassword: true }]
+] as const) {
+  test(name + ' hides both the assistant and its header slot', () => {
+    const result = renderLayout(undefined, auth);
+    assert.ok(!result.mounted.includes('assistant'));
+    assert.doesNotMatch(result.html, /data-assistant-action-slot/);
   });
 }
 test('the blocked console retains the host logout action', async () => {

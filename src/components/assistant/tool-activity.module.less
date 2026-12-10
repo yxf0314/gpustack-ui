@@ -1,0 +1,104 @@
+.activity {
+  --activity-marker-size: var(--ant-control-height-sm);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--border-radius-lg);
+}
+
+.summary.summary,
+.stepButton.stepButton {
+  height: auto;
+  min-width: 0;
+  text-align: start;
+  white-space: normal;
+}
+
+.summary.summary {
+  padding-block: var(--ant-padding-sm);
+  padding-inline: var(--ant-padding);
+}
+
+.label {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.steps {
+  margin: 0;
+  padding: var(--ant-padding-xs) var(--ant-padding) var(--ant-padding-sm);
+  border-block-start: 1px solid var(--ant-color-split);
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  isolation: isolate;
+  padding-block: var(--ant-padding-xxs);
+
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-inline-start: calc(var(--activity-marker-size) / 2);
+    inset-block-start: var(--activity-marker-size);
+    inset-block-end: calc(-1 * var(--ant-padding-xs));
+    border-inline-start: 1px solid var(--ant-color-border-secondary);
+  }
+}
+
+.marker {
+  flex: 0 0 var(--activity-marker-size);
+  width: var(--activity-marker-size);
+  height: var(--activity-marker-size);
+  margin-block-start: var(--ant-margin-xxs);
+  align-content: center;
+  text-align: center;
+  line-height: 1;
+  color: var(--ant-color-text-tertiary);
+  background: var(--ant-color-bg-container);
+  border-radius: 50%;
+
+  &[data-status='succeeded'] {
+    color: var(--ant-color-success);
+  }
+
+  &[data-status='failed'] {
+    color: var(--ant-color-error);
+  }
+
+  &[data-status='running'],
+  &[data-status='retrying'] {
+    background: var(--ant-color-primary-bg);
+  }
+}
+
+.stepBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepButton.stepButton {
+  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
+}
+
+.status,
+.retries,
+.detail,
+.failure {
+  font-size: var(--ant-font-size-sm);
+}
+
+.detail,
+.failure,
+.retries {
+  margin-inline: var(--ant-margin-xs);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  margin-block: var(--ant-margin-xxs) var(--ant-margin-xs);
+  padding: var(--ant-padding-xs);
+  background: var(--ant-color-fill-quaternary);
+  border-radius: var(--border-radius-base);
+}
