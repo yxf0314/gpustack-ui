@@ -243,6 +243,9 @@ mock.module('@gpustack/core-ui/json-editor', {
       })
   }
 });
+mock.module('@gpustack/core-ui/yaml-editor', {
+  namedExports: { preloadYamlEditor: mock.fn() }
+});
 mock.module(new URL('../tool-activity.module.less', import.meta.url).href, {
   defaultExport: {}
 });

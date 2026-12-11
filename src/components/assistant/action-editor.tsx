@@ -1,6 +1,7 @@
 import { userSettingsHelperAtom } from '@/atoms/settings';
 import { modelTenantKey } from '@/pages/llmodels/model-changes';
 import { JsonEditor } from '@gpustack/core-ui/json-editor';
+import { preloadYamlEditor } from '@gpustack/core-ui/yaml-editor';
 import { useIntl } from '@umijs/max';
 import { Button, Flex, Typography } from 'antd';
 import { useAtomValue } from 'jotai';
@@ -176,6 +177,15 @@ export function ActionConfiguration({
 }) {
   const intl = useIntl();
   const { isDarkTheme } = useAtomValue(userSettingsHelperAtom);
+  // JsonEditor shares YamlEditor's lazy Monaco chunk. ActionDetails stays
+  // collapsed until clicked, so preload the ~2.5 MB chunk when an editable
+  // confirmation card mounts while the user reads the proposal summary.
+  useEffect(() => {
+    if (editor?.editable) {
+      preloadYamlEditor();
+    }
+  }, [editor?.editable]);
+
   const t = (id: string, field?: string) =>
     intl.formatMessage(
       { id: 'assistant.action.' + id },

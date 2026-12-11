@@ -46,9 +46,21 @@ mock.module(moduleUrl('../../../pages/llmodels/model-changes.ts'), {
 mock.module(moduleUrl('../../../atoms/settings.ts'), {
   namedExports: { userSettingsHelperAtom: null }
 });
-mock.module('@umijs/max', { namedExports: { request, useIntl: () => null } });
+mock.module('@umijs/max', {
+  namedExports: {
+    request,
+    useIntl: () => ({ formatMessage: ({ id }: { id: string }) => id })
+  }
+});
+mock.module('jotai', {
+  namedExports: { useAtomValue: () => ({ isDarkTheme: false }) }
+});
 mock.module('@gpustack/core-ui/json-editor', {
   namedExports: { JsonEditor: () => null }
+});
+const preloadYamlEditor = mock.fn();
+mock.module('@gpustack/core-ui/yaml-editor', {
+  namedExports: { preloadYamlEditor }
 });
 mock.module('antd', {
   namedExports: {
@@ -73,9 +85,36 @@ const {
   parseActionConfig,
   redactActionConfig
 } = await import('../action-edit.ts');
-const { useActionEditor } = await import('../action-editor.tsx');
+const { ActionConfiguration, useActionEditor } =
+  await import('../action-editor.tsx');
 const { applyModelAction, StaleModelAction } =
   await import('../model-action.ts');
+
+for (const editable of [undefined, false, true]) {
+  test(`preloads the raw configuration editor only when editable (${editable})`, async (t) => {
+    preloadYamlEditor.mock.resetCalls();
+    const config = { number: 1 };
+    const Probe = () => {
+      const editor = useActionEditor({
+        initial: config,
+        config,
+        enabled: editable ?? false,
+        parse: JSON.parse,
+        evaluate: async () => {}
+      });
+      return h(ActionConfiguration, {
+        config,
+        editor: editable === undefined ? undefined : editor
+      });
+    };
+    const root = createRoot(document.getElementById('root')!);
+    t.after(async () => act(async () => root.unmount()));
+    await act(async () => root.render(h(Probe)));
+    assert.equal(preloadYamlEditor.mock.callCount(), editable ? 1 : 0);
+    await act(async () => root.render(h(Probe)));
+    assert.equal(preloadYamlEditor.mock.callCount(), editable ? 1 : 0);
+  });
+}
 
 test('preserves credentials and lets unmasked configuration be edited', () => {
   const original = {
