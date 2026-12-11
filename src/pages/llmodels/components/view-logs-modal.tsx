@@ -290,7 +290,12 @@ const ViewLogsModal: React.FC<ViewModalProps> = (props) => {
                 }
                 options={filteredCountOptions}
                 value={selectedContainer || undefined}
-                labelRender={optionRender}
+                labelRender={({ value, label }) => {
+                  const option = countOptions.find(
+                    (item) => item.value === value
+                  );
+                  return option ? optionRender(option) : label;
+                }}
                 optionRender={optionRender}
                 onChange={handleContainerChange}
                 style={{ width: 360, maxWidth: '100%' }}

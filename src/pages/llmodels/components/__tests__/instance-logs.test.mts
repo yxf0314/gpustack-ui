@@ -107,26 +107,45 @@ mock.module('antd', {
 mock.module('@gpustack/core-ui', {
   namedExports: {
     IconFont: () => null,
-    BaseSelect: ({ value, options, onChange, placeholder }: any) =>
-      createElement(
-        'select',
-        {
-          value: value || '',
-          onChange: (event: any) =>
-            onChange(
-              event.target.value,
-              options.find((option: any) => option.value === event.target.value)
-            )
-        },
-        createElement('option', { value: '' }, placeholder),
-        ...options.map((option: any) =>
+    BaseSelect: ({ value, options, onChange, placeholder, labelRender }: any) => {
+      const selected = options.find((option: any) => option.value === value);
+      return createElement(
+        Fragment,
+        null,
+        selected &&
+          labelRender &&
           createElement(
-            'option',
-            { key: option.value, value: option.value },
-            option.label
+            'div',
+            { 'data-selected-label': true },
+            labelRender({
+              value,
+              label: selected.label,
+              key: value,
+              disabled: selected.disabled,
+              title: selected.title
+            })
+          ),
+        createElement(
+          'select',
+          {
+            value: value || '',
+            onChange: (event: any) =>
+              onChange(
+                event.target.value,
+                options.find((option: any) => option.value === event.target.value)
+              )
+          },
+          createElement('option', { value: '' }, placeholder),
+          ...options.map((option: any) =>
+            createElement(
+              'option',
+              { key: option.value, value: option.value },
+              option.label
+            )
           )
         )
-      ),
+      );
+    },
     LogsViewer: forwardRef((props: any, ref) => {
       useImperativeHandle(ref, () => ({ abort: abortViewer }));
       useEffect(() => {
@@ -742,7 +761,7 @@ test('opening a mounted modal initializes download mode from the selected instan
   assert.equal(viewer.enableScorllLoad, true);
 });
 
-for (const mainContainer of ['default', 'MindIE', 'vLLM']) {
+for (const mainContainer of ['default', 'MindIE', 'vLLM', 'engine:custom']) {
   for (const withSources of [true, false]) {
     test(`download mode scopes combined logs for ${mainContainer}, sources=${withSources}`, async () => {
       optionsResponse = response(
@@ -760,7 +779,10 @@ for (const mainContainer of ['default', 'MindIE', 'vLLM']) {
         containers: [mainContainer],
         sources: []
       });
+      const selectedLabel = () =>
+        container.querySelector('[data-selected-label] span[title]')?.textContent;
       await mount(modal({ status: 'downloading' }));
+      assert.equal(selectedLabel(), `${mainContainer} [worker:seven]`);
       assert.equal(viewer.isDownloading, true);
       assert.equal(viewer.params.container_name, 'default');
       assert.equal(
@@ -771,6 +793,7 @@ for (const mainContainer of ['default', 'MindIE', 'vLLM']) {
         container.querySelector('input[type="checkbox"]')!.click();
       });
       assert.equal(viewer.isDownloading, false);
+      assert.equal(selectedLabel(), `${mainContainer} [worker:seven]`);
       await act(async () => {
         container.querySelector('input[type="checkbox"]')!.click();
       });
@@ -778,7 +801,9 @@ for (const mainContainer of ['default', 'MindIE', 'vLLM']) {
       await select('7:sidecar');
       assert.equal(viewer.isDownloading, false);
       assert.equal(viewer.params.container_name, 'sidecar');
+      assert.equal(selectedLabel(), 'sidecar [worker:seven]');
       await select(`7:${mainContainer}`);
+      assert.equal(selectedLabel(), `${mainContainer} [worker:seven]`);
       assert.equal(viewer.isDownloading, true);
       assert.equal(viewer.params.container_name, 'default');
     });
